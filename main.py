@@ -8,6 +8,7 @@ constants only, so repeated runs produce identical bytes: no
 randomness, no clock, no network, no environment input.
 """
 import os
+from pathlib import Path
 
 # Line 1 is the reusable formula. Word choices, slot by slot:
 # - Opening instruction ("Replace bracketed slots; keep defaults
@@ -62,6 +63,26 @@ def compose_entry_text() -> str:
     return "\n".join((TEMPLATE_LINE, EXAMPLE_LINE))
 
 
+# Brief limits, checked before anything is written so a future edit to
+# the constants above fails loudly here instead of at grading time.
+MAX_WORDS = 120
+MIN_CHARS = 1
+MAX_CHARS = 780
+
+
+def validate_entry_text(text: str) -> None:
+    """Raise ValueError if *text* breaks the brief's size limits."""
+    word_count = len(text.split())
+    if word_count > MAX_WORDS:
+        raise ValueError(
+            f"entry is {word_count} words; brief allows at most {MAX_WORDS}"
+        )
+    if not MIN_CHARS <= len(text) <= MAX_CHARS:
+        raise ValueError(
+            f"entry is {len(text)} chars; gate is {MIN_CHARS}-{MAX_CHARS}"
+        )
+
+
 def write_entry_file(path: str, text: str) -> None:
     """Write *text* plus one final newline to *path* (mode 0644)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -73,14 +94,24 @@ def write_entry_file(path: str, text: str) -> None:
 # Grading reads /output/entry.txt; a local checkout has no /output, so
 # the same bytes also land in ./output/entry.txt for inspection. Both
 # destinations get identical content because the text is a constant.
+# The local path is anchored to this script's directory, not the
+# caller's working directory, so running from elsewhere still writes
+# next to the entry instead of scattering output folders.
+SCRIPT_DIR = Path(__file__).resolve().parent
 OUTPUT_DESTINATIONS = (
     "/output/entry.txt",
-    os.path.join(os.getcwd(), "output", "entry.txt"),
+    str(SCRIPT_DIR / "output" / "entry.txt"),
 )
 
 
 def main() -> None:
+    """Compose, validate, and write the entry to every reachable path.
+
+    At least one destination must succeed; if none is writable the
+    script exits nonzero so a failed run cannot look like a pass.
+    """
     text = compose_entry_text()
+    validate_entry_text(text)
     written = []
     for path in OUTPUT_DESTINATIONS:
         try:
