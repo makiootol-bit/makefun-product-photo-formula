@@ -53,12 +53,16 @@ EXAMPLE_LINE = (
 )
 
 
-def build_entry_text():
-    """Return the exact two-line entry text, without trailing newline."""
-    return TEMPLATE_LINE + "\n" + EXAMPLE_LINE
+def compose_entry_text() -> str:
+    """Join the template line and the filled example with one newline.
+
+    No trailing newline here; the writer adds exactly one, so the file
+    ends the way a plain text file should and stays byte-stable.
+    """
+    return "\n".join((TEMPLATE_LINE, EXAMPLE_LINE))
 
 
-def write_entry(path, text):
+def write_entry_file(path: str, text: str) -> None:
     """Write *text* plus one final newline to *path* (mode 0644)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
@@ -66,20 +70,21 @@ def write_entry(path, text):
     os.chmod(path, 0o644)
 
 
-def main():
-    # Grading reads /output/entry.txt; local runs check
-    # ./output/entry.txt. Write to every destination that accepts it
-    # (identical bytes either way, since the text is a fixed constant)
-    # and fail only if none of them could be written.
-    text = build_entry_text()
-    destinations = (
-        "/output/entry.txt",
-        os.path.join(os.getcwd(), "output", "entry.txt"),
-    )
+# Grading reads /output/entry.txt; a local checkout has no /output, so
+# the same bytes also land in ./output/entry.txt for inspection. Both
+# destinations get identical content because the text is a constant.
+OUTPUT_DESTINATIONS = (
+    "/output/entry.txt",
+    os.path.join(os.getcwd(), "output", "entry.txt"),
+)
+
+
+def main() -> None:
+    text = compose_entry_text()
     written = []
-    for path in destinations:
+    for path in OUTPUT_DESTINATIONS:
         try:
-            write_entry(path, text)
+            write_entry_file(path, text)
         except OSError:
             continue
         written.append(path)
