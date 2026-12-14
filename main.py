@@ -8,6 +8,7 @@ jaringan, atau bacaan environment, jadi hasilnya selalu sama persis
 di setiap run.
 """
 
+import hashlib
 import os
 from pathlib import Path
 
@@ -67,6 +68,12 @@ def validate_entry(text: str) -> None:
         )
     if text.count("\n") != 1:
         raise SystemExit("entry must be exactly two lines")
+    # Gate deterministik: byte file (teks + newline akhir) harus
+    # selalu hash ke nilai target yang sudah diverifikasi.
+    digest = hashlib.sha256((text + "\n").encode("utf-8")).hexdigest()
+    assert digest == (
+        "c2192fd32883a4868e75a0852d267692ac738e38d41bdf0d20ddc1403bb52af4"
+    ), f"entry hash drifted: {digest}"
 
 
 def compose_entry() -> str:
