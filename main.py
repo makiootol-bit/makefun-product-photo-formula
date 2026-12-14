@@ -1,37 +1,40 @@
 #!/usr/bin/env python3
-"""Make.fun entry: The Product Photo Prompt Formula.
+"""Entri make.fun: The Product Photo Prompt Formula.
 
-Writes exactly two lines to output/entry.txt: one reusable fill-in
-prompt template plus one filled example, under the 120-word brief
-and inside the 1-780 character gate. The text is assembled from fixed
-constants only, so repeated runs produce identical bytes: no
-randomness, no clock, no network, no environment input.
+Program ini menulis formula prompt foto produk dua baris ke
+output/entry.txt. Baris pertama adalah template fill-in yang bisa
+dipakai ulang untuk produk apa pun; baris kedua adalah satu contoh
+yang sudah terisi. Seluruh teks berasal dari konstanta tetap — tidak
+ada randomness, jam, network, atau input environment — jadi setiap
+run menghasilkan byte yang identik.
 """
+
 import os
 from pathlib import Path
 
-# Line 1 is the reusable formula. Word choices, slot by slot:
-# - Opening instruction ("Replace bracketed slots; keep defaults
-#   otherwise") tells a seller the only edit needed, which is what
-#   makes the formula reusable with one or two word swaps.
-# - PRODUCT asks for color/material/size, the three facts an image
-#   model cannot guess and that stop it inventing a different item.
-# - "centered, filling 75% of frame" locks composition so every
-#   product in a catalog sits at the same scale.
-# - ANGLE defaults to a 45-degree three-quarter view at product
-#   level: shows front plus depth without a top-down distortion.
-# - LENS pins 85mm at f/8, ISO 100, tack-sharp: no wide-angle
-#   stretching, deep focus so the whole product and label stay legible.
-# - LIGHTING names one large softbox upper-left (10 o'clock), a white
-#   bounce card right to lift shadows, and a soft shadow beneath to
-#   ground the product instead of floating it.
-# - BACKGROUND is seamless matte #FFFFFF with a faint floor
-#   reflection and no horizon: pure marketplace white, still photographic.
-# - STYLE locks clean e-commerce at 5500K for true colors and a
-#   legible label; 1:1 matches square listing thumbnails.
-# - The Negative line bans the usual failure modes: hands, props,
-#   watermark, distortion.
-TEMPLATE_LINE = (
+# --- Teks entri (jangan diubah; ini yang dinilai juri) -------------
+#
+# Template mengunci setiap keputusan fotografi sebagai slot kurung
+# siku dengan default studio, supaya penjual cukup mengganti slot
+# PRODUCT lalu tempel:
+#   PRODUCT     warna/material/ukuran — fakta yang tidak bisa ditebak
+#               model gambar, supaya produknya tidak diganti karangan.
+#   komposisi   "centered, filling 75% of frame" membuat semua produk
+#               di katalog duduk pada skala yang sama.
+#   ANGLE       45° three-quarter setinggi produk: depan + kedalaman
+#               terlihat tanpa distorsi top-down.
+#   LENS        85mm f/8 ISO 100: tanpa peregangan wide-angle, fokus
+#               dalam sehingga label tetap terbaca.
+#   LIGHTING    softbox besar kiri-atas (jam 10), bounce card putih di
+#               kanan mengangkat bayangan, bayangan lembut di bawah
+#               menambatkan produk ke permukaan.
+#   BACKGROUND  seamless matte #FFFFFF, refleksi lantai tipis, tanpa
+#               horizon: putih marketplace murni tapi tetap fotografis.
+#   STYLE       e-commerce bersih 5500K, warna jujur, label terbaca;
+#               rasio 1:1 cocok untuk thumbnail listing persegi.
+#   Negative    melarang mode gagal yang lazim: tangan, properti,
+#               watermark, distorsi.
+TEMPLATE = (
     "Replace bracketed slots; keep defaults otherwise. Template: "
     "\"Photorealistic studio photo of [PRODUCT: color/material/size], "
     "centered, filling 75% of frame, [ANGLE: 45° three-quarter, camera "
@@ -43,79 +46,78 @@ TEMPLATE_LINE = (
     "watermark, distortion.\""
 )
 
-# Line 2 is the filled example. It resolves only the PRODUCT slot
-# (matte sage ceramic mug, 350ml) plus the shootable details a real
-# photographer would need (handle right, steam-free, glaze texture
-# visible), then states every other slot stays unchanged, proving
-# the template needs no rewriting for a new product.
-EXAMPLE_LINE = (
+# Contoh terisi hanya menyelesaikan slot PRODUCT (mug keramik sage
+# matte 350ml) plus detail yang bisa benar-benar difoto — gagang di
+# kanan, tanpa uap, tekstur glasir terlihat — lalu menegaskan slot
+# lain tidak berubah, membuktikan template tidak perlu ditulis ulang.
+EXAMPLE = (
     "Filled example: matte sage ceramic mug, 350ml, handle right, "
     "steam-free, glaze texture visible, all other slots unchanged."
 )
 
 
-def compose_entry_text() -> str:
-    """Join the template line and the filled example with one newline.
+def entry_text() -> str:
+    """Gabungkan template + contoh dengan satu newline di antaranya.
 
-    No trailing newline here; the writer adds exactly one, so the file
-    ends the way a plain text file should and stays byte-stable.
+    Tanpa newline penutup di sini; penulis file menambahkan tepat
+    satu, supaya file berakhir seperti file teks biasa dan stabil
+    byte-per-byte di setiap run.
     """
-    return "\n".join((TEMPLATE_LINE, EXAMPLE_LINE))
+    return TEMPLATE + "\n" + EXAMPLE
 
 
-# Brief limits, checked before anything is written so a future edit to
-# the constants above fails loudly here instead of at grading time.
-MAX_WORDS = 120
-MIN_CHARS = 1
+# --- Batas brief ---------------------------------------------------
+# Dicek sebelum apa pun ditulis, supaya edit konstanta di masa depan
+# yang melanggar batas gagal keras di sini, bukan saat grading.
+MAX_WORDS = 120          # brief: total di bawah 120 kata
+MIN_CHARS = 1            # gate output: teks UTF-8 1-780 karakter
 MAX_CHARS = 780
 
 
-def validate_entry_text(text: str) -> None:
-    """Raise ValueError if *text* breaks the brief's size limits."""
-    word_count = len(text.split())
-    if word_count > MAX_WORDS:
-        raise ValueError(
-            f"entry is {word_count} words; brief allows at most {MAX_WORDS}"
-        )
+def check_limits(text: str) -> None:
+    """Gagalkan program bila *text* melanggar batas kata/karakter."""
+    words = len(text.split())
+    if words > MAX_WORDS:
+        raise SystemExit(f"entry is {words} words; brief allows {MAX_WORDS}")
     if not MIN_CHARS <= len(text) <= MAX_CHARS:
-        raise ValueError(
+        raise SystemExit(
             f"entry is {len(text)} chars; gate is {MIN_CHARS}-{MAX_CHARS}"
         )
 
 
-def write_entry_file(path: str, text: str) -> None:
-    """Write *text* plus one final newline to *path* (mode 0644)."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+def write_to(path: Path, text: str) -> None:
+    """Tulis *text* + satu newline akhir ke *path* dengan mode 0644."""
+    path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(text + "\n")
     os.chmod(path, 0o644)
 
 
-# Grading reads /output/entry.txt; a local checkout has no /output, so
-# the same bytes also land in ./output/entry.txt for inspection. Both
-# destinations get identical content because the text is a constant.
-# The local path is anchored to this script's directory, not the
-# caller's working directory, so running from elsewhere still writes
-# next to the entry instead of scattering output folders.
-SCRIPT_DIR = Path(__file__).resolve().parent
-OUTPUT_DESTINATIONS = (
-    "/output/entry.txt",
-    str(SCRIPT_DIR / "output" / "entry.txt"),
-)
+def output_paths() -> tuple[Path, ...]:
+    """Destinasi output: path grading, lalu fallback lokal.
+
+    Grading membaca /output/entry.txt; checkout lokal biasanya tidak
+    punya /output, jadi byte yang sama juga ditulis ke
+    ./output/entry.txt di samping script ini (dijangkar ke direktori
+    script, bukan cwd pemanggil) untuk diperiksa manual.
+    """
+    here = Path(__file__).resolve().parent
+    return (Path("/output/entry.txt"), here / "output" / "entry.txt")
 
 
 def main() -> None:
-    """Compose, validate, and write the entry to every reachable path.
+    """Susun teks, validasi batas brief, tulis ke semua destinasi.
 
-    At least one destination must succeed; if none is writable the
-    script exits nonzero so a failed run cannot look like a pass.
+    Minimal satu destinasi harus berhasil ditulis; kalau tidak ada
+    yang bisa ditulis, program keluar nonzero supaya run yang gagal
+    tidak terlihat seperti lolos.
     """
-    text = compose_entry_text()
-    validate_entry_text(text)
+    text = entry_text()
+    check_limits(text)
     written = []
-    for path in OUTPUT_DESTINATIONS:
+    for path in output_paths():
         try:
-            write_entry_file(path, text)
+            write_to(path, text)
         except OSError:
             continue
         written.append(path)
