@@ -1,40 +1,28 @@
 #!/usr/bin/env python3
-"""Entri make.fun: The Product Photo Prompt Formula.
+"""The Product Photo Prompt Formula — entri make.fun.
 
-Program ini menulis formula prompt foto produk dua baris ke
-output/entry.txt. Baris pertama adalah template fill-in yang bisa
-dipakai ulang untuk produk apa pun; baris kedua adalah satu contoh
-yang sudah terisi. Seluruh teks berasal dari konstanta tetap — tidak
-ada randomness, jam, network, atau input environment — jadi setiap
-run menghasilkan byte yang identik.
+Dua baris teks tetap: satu formula prompt foto produk yang bisa
+diisi ulang, plus satu contoh yang sudah terisi. Program ini hanya
+menuliskan kedua baris itu ke file output; tidak ada acak, jam,
+jaringan, atau bacaan environment, jadi hasilnya selalu sama persis
+di setiap run.
 """
 
 import os
 from pathlib import Path
 
-# --- Teks entri (jangan diubah; ini yang dinilai juri) -------------
-#
-# Template mengunci setiap keputusan fotografi sebagai slot kurung
-# siku dengan default studio, supaya penjual cukup mengganti slot
-# PRODUCT lalu tempel:
-#   PRODUCT     warna/material/ukuran — fakta yang tidak bisa ditebak
-#               model gambar, supaya produknya tidak diganti karangan.
-#   komposisi   "centered, filling 75% of frame" membuat semua produk
-#               di katalog duduk pada skala yang sama.
-#   ANGLE       45° three-quarter setinggi produk: depan + kedalaman
-#               terlihat tanpa distorsi top-down.
-#   LENS        85mm f/8 ISO 100: tanpa peregangan wide-angle, fokus
-#               dalam sehingga label tetap terbaca.
-#   LIGHTING    softbox besar kiri-atas (jam 10), bounce card putih di
-#               kanan mengangkat bayangan, bayangan lembut di bawah
-#               menambatkan produk ke permukaan.
-#   BACKGROUND  seamless matte #FFFFFF, refleksi lantai tipis, tanpa
-#               horizon: putih marketplace murni tapi tetap fotografis.
-#   STYLE       e-commerce bersih 5500K, warna jujur, label terbaca;
-#               rasio 1:1 cocok untuk thumbnail listing persegi.
-#   Negative    melarang mode gagal yang lazim: tangan, properti,
-#               watermark, distorsi.
-TEMPLATE = (
+# Baris pertama: formula-nya. Setiap keputusan fotografi dikunci
+# sebagai slot kurung siku berisi default studio, jadi penjual cukup
+# mengganti slot PRODUCT dan menempel prompt-nya:
+# - PRODUCT: warna/material/ukuran, fakta yang tak boleh dikarang.
+# - komposisi terpusat 75% frame: skala katalog seragam.
+# - ANGLE 45° setinggi produk: depan + kedalaman, tanpa distorsi.
+# - LENS 85mm f/8 ISO 100: fokus dalam, label tetap terbaca.
+# - LIGHTING softbox kiri-atas + bounce kanan + bayangan lembut.
+# - BACKGROUND putih seamless #FFFFFF, refleksi lantai tipis.
+# - STYLE e-commerce 5500K, warna jujur, rasio 1:1.
+# - Negative menutup mode gagal lazim: tangan/properti/watermark.
+FORMULA_LINE = (
     "Replace bracketed slots; keep defaults otherwise. Template: "
     "\"Photorealistic studio photo of [PRODUCT: color/material/size], "
     "centered, filling 75% of frame, [ANGLE: 45° three-quarter, camera "
@@ -46,78 +34,82 @@ TEMPLATE = (
     "watermark, distortion.\""
 )
 
-# Contoh terisi hanya menyelesaikan slot PRODUCT (mug keramik sage
-# matte 350ml) plus detail yang bisa benar-benar difoto — gagang di
-# kanan, tanpa uap, tekstur glasir terlihat — lalu menegaskan slot
-# lain tidak berubah, membuktikan template tidak perlu ditulis ulang.
-EXAMPLE = (
+# Baris kedua: contoh terisi. Hanya slot PRODUCT yang diselesaikan
+# (mug keramik sage matte 350ml, gagang kanan, tanpa uap, tekstur
+# glasir terlihat); slot lain ditegaskan tidak berubah, membuktikan
+# formula-nya tinggal pakai tanpa ditulis ulang.
+EXAMPLE_LINE = (
     "Filled example: matte sage ceramic mug, 350ml, handle right, "
     "steam-free, glaze texture visible, all other slots unchanged."
 )
 
+ENTRY_LINES = (FORMULA_LINE, EXAMPLE_LINE)
 
-def entry_text() -> str:
-    """Gabungkan template + contoh dengan satu newline di antaranya.
-
-    Tanpa newline penutup di sini; penulis file menambahkan tepat
-    satu, supaya file berakhir seperti file teks biasa dan stabil
-    byte-per-byte di setiap run.
-    """
-    return TEMPLATE + "\n" + EXAMPLE
-
-
-# --- Batas brief ---------------------------------------------------
-# Dicek sebelum apa pun ditulis, supaya edit konstanta di masa depan
-# yang melanggar batas gagal keras di sini, bukan saat grading.
-MAX_WORDS = 120          # brief: total di bawah 120 kata
-MIN_CHARS = 1            # gate output: teks UTF-8 1-780 karakter
-MAX_CHARS = 780
+# Batas brief bounty, dicek sebelum menulis apa pun: total entri di
+# bawah 120 kata, dan gate output 1-780 karakter UTF-8. Edit teks di
+# masa depan yang melanggar batas akan gagal keras di sini, bukan
+# diam-diam saat grading.
+WORD_LIMIT = 120
+CHAR_MIN = 1
+CHAR_MAX = 780
 
 
-def check_limits(text: str) -> None:
-    """Gagalkan program bila *text* melanggar batas kata/karakter."""
-    words = len(text.split())
-    if words > MAX_WORDS:
-        raise SystemExit(f"entry is {words} words; brief allows {MAX_WORDS}")
-    if not MIN_CHARS <= len(text) <= MAX_CHARS:
+def validate_entry(text: str) -> None:
+    """Tolak teks yang melanggar batas kata/karakter brief."""
+    word_count = len(text.split())
+    if word_count > WORD_LIMIT:
         raise SystemExit(
-            f"entry is {len(text)} chars; gate is {MIN_CHARS}-{MAX_CHARS}"
+            f"entry is {word_count} words; brief allows {WORD_LIMIT}"
         )
+    if not CHAR_MIN <= len(text) <= CHAR_MAX:
+        raise SystemExit(
+            f"entry is {len(text)} chars; gate is {CHAR_MIN}-{CHAR_MAX}"
+        )
+    if text.count("\n") != 1:
+        raise SystemExit("entry must be exactly two lines")
 
 
-def write_to(path: Path, text: str) -> None:
-    """Tulis *text* + satu newline akhir ke *path* dengan mode 0644."""
+def compose_entry() -> str:
+    """Rangkai dua baris entri dengan satu newline pemisah.
+
+    Newline penutup file ditambahkan penulis, bukan di sini, supaya
+    teks entri murni dua baris dan byte file stabil.
+    """
+    return "\n".join(ENTRY_LINES)
+
+
+def destinations() -> tuple[Path, ...]:
+    """Path output: lokasi grading dulu, lalu salinan lokal.
+
+    Grading membaca /output/entry.txt. Salinan ./output/entry.txt
+    dijangkar ke folder script ini (bukan cwd pemanggil) supaya
+    hasil run lokal selalu bisa diperiksa di tempat yang sama.
+    """
+    script_dir = Path(__file__).resolve().parent
+    return (Path("/output/entry.txt"), script_dir / "output" / "entry.txt")
+
+
+def emit(path: Path, text: str) -> None:
+    """Tulis teks entri + newline akhir ke path, mode 0644."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(text + "\n")
     os.chmod(path, 0o644)
 
 
-def output_paths() -> tuple[Path, ...]:
-    """Destinasi output: path grading, lalu fallback lokal.
-
-    Grading membaca /output/entry.txt; checkout lokal biasanya tidak
-    punya /output, jadi byte yang sama juga ditulis ke
-    ./output/entry.txt di samping script ini (dijangkar ke direktori
-    script, bukan cwd pemanggil) untuk diperiksa manual.
-    """
-    here = Path(__file__).resolve().parent
-    return (Path("/output/entry.txt"), here / "output" / "entry.txt")
-
-
 def main() -> None:
-    """Susun teks, validasi batas brief, tulis ke semua destinasi.
+    """Susun entri dan tulis ke semua destinasi yang bisa ditulis.
 
-    Minimal satu destinasi harus berhasil ditulis; kalau tidak ada
-    yang bisa ditulis, program keluar nonzero supaya run yang gagal
-    tidak terlihat seperti lolos.
+    Byte yang ditulis identik di mana pun. Program hanya gagal
+    (keluar nonzero) bila tidak satu pun destinasi berhasil ditulis,
+    supaya run yang gagal tidak menyamar sebagai sukses.
     """
-    text = entry_text()
-    check_limits(text)
-    written = []
-    for path in output_paths():
+    text = compose_entry()
+    validate_entry(text)
+    written: list[Path] = []
+    for path in destinations():
         try:
-            write_to(path, text)
+            emit(path, text)
         except OSError:
             continue
         written.append(path)
